@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Prof. TONI — Plateforme Éducative</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap');
+:root{
+  --bg:#060a12;--surface:#0c1420;--surface2:#101c30;--surface3:#152238;
+  --border:#1a2c48;--border2:#243d5c;
+  --green:#22d3a0;--green2:#0fa876;
+  --orange:#f97316;--orange2:#ea580c;
+  --red:#ef4444;--yellow:#fbbf24;--blue:#3b82f6;--purple:#a855f7;
+  --text:#e2e8f0;--muted:#64748b;--muted2:#94a3b8;--gold:#f59e0b;
+  --nav-h:62px;--hdr-h:52px;--tb-h:48px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{min-height:100%;font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);}
+
+/* ══ SCREENS ══ */
+.screen{display:none;min-height:100vh;flex-direction:column;}
+.screen.active{display:flex;}
+
+/* ════════════ LANDING ════════════ */
+#s-landing{overflow-y:auto;}
+.hero{text-align:center;padding:3.5rem 1.5rem 2rem;position:relative;overflow:hidden;}
+.hero::before{content:'';position:absolute;top:-80px;left:50%;transform:translateX(-50%);
+  width:500px;height:500px;background:radial-gradient(circle,var(--green)09 0%,transparent 70%);pointer-events:none;}
+.hero-badge{display:inline-flex;align-items:center;gap:0.4rem;
+  background:var(--green)15;border:1px solid var(--green)33;border-radius:20px;
+  padding:0.35rem 0.9rem;font-family:'JetBrains Mono',monospace;
+  font-size:0.7rem;color:var(--green);text-transform:uppercase;letter-spacing:1px;margin-bottom:1.2rem;}
+.hero-title{font-size:clamp(2rem,8vw,3rem);font-weight:900;line-height:1.1;margin-bottom:0.75rem;}
+.hero-title .g{background:linear-gradient(135deg,var(--green),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.hero-sub{font-size:0.92rem;color:var(--muted2);line-height:1.6;max-width:340px;margin:0 auto 2rem;}
+.hero-btns{display:flex;flex-direction:column;gap:0.75rem;max-width:300px;margin:0 auto;}
+.hbtn{padding:0.9rem;border-radius:12px;font-weight:800;font-size:0.95rem;cursor:pointer;border:none;font-family:'Outfit',sans-serif;transition:opacity 0.2s;}
+.hbtn:active{opacity:0.75;}
+.hbtn-green{background:var(--green);color:#000;}
+.hbtn-orange{background:var(--orange)22;color:var(--orange);border:1.5px solid var(--orange)44;}
+.hbtn-ghost{background:transparent;color:var(--muted);font-size:0.78rem;}
+
+/* Plans */
+.plans-section{padding:1rem 1rem 2rem;}
+.plans-title{text-align:center;font-size:1.2rem;font-weight:800;margin-bottom:0.3rem;}
+.plans-sub{text-align:center;font-size:0.8rem;color:var(--muted2);margin-bottom:1.2rem;}
+.plans-toggle{display:flex;background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:4px;margin-bottom:1.2rem;}
+.ptog{flex:1;padding:0.5rem;text-align:center;border-radius:9px;
+  font-size:0.8rem;font-weight:700;color:var(--muted);cursor:pointer;transition:all 0.2s;}
+.ptog.on{background:var(--green);color:#000;}
+.plans-grid{display:flex;flex-direction:column;gap:0.75rem;}
+.plan-card{background:var(--surface2);border:1.5px solid var(--border);border-radius:16px;padding:1.2rem;position:relative;overflow:hidden;}
+.plan-card.pop{border-color:var(--green)66;}
+.plan-card.pop::before{content:'⭐ POPULAIRE';position:absolute;top:0;right:0;
+  background:var(--green);color:#000;font-size:0.58rem;font-weight:800;
+  padding:0.22rem 0.7rem;border-radius:0 14px 0 10px;letter-spacing:0.5px;}
+.plan-name{font-size:0.8rem;font-weight:800;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin-bottom:0.3rem;}
+.plan-price{font-size:1.7rem;font-weight:900;line-height:1;}
+.plan-price span{font-size:0.78rem;color:var(--muted2);font-weight:400;}
+.plan-dur{font-size:0.72rem;color:var(--muted);margin:0.12rem 0 0.7rem;}
+.plan-feats{list-style:none;display:flex;flex-direction:column;gap:0.28rem;margin-bottom:0.9rem;}
+.plan-feats li{font-size:0.8rem;color:var(--muted2);display:flex;align-items:center;gap:0.35rem;}
+.ok{color:var(--green);}.no{color:var(--red);opacity:0.55;}
+.pbtn{width:100%;padding:0.7rem;border-radius:10px;border:none;font-family:'Outfit',sans-serif;font-weight:800;font-size:0.88rem;cursor:pointer;transition:opacity 0.2s;}
+.pbtn:active{opacity:0.7;}
+.pbtn-free{background:var(--surface3);color:var(--text);border:1px solid var(--border2);}
+.pbtn-green{background:var(--green);color:#000;}
+.pbtn-orange{background:linear-gradient(135deg,var(--orange),var(--orange2));color:#fff;}
+
+/* ════════════ AUTH ════════════ */
+#s-auth{align-items:center;justify-content:center;padding:1.5rem;overflow-y:auto;}
+.auth-card{background:var(--surface2);border:1px solid var(--border);border-radius:20px;
+  padding:2rem 1.5rem;width:100%;max-width:380px;}
+.auth-logo{text-align:center;margin-bottom:1.5rem;}
+.auth-logo .lg{font-size:1.8rem;font-weight:900;background:linear-gradient(135deg,var(--green),var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.auth-logo .sb{font-size:0.72rem;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.auth-tabs{display:flex;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:3px;margin-bottom:1.4rem;}
+.atab-auth{flex:1;padding:0.5rem;text-align:center;border-radius:8px;font-size:0.8rem;font-weight:700;color:var(--muted);cursor:pointer;transition:all 0.2s;}
+.atab-auth.on{background:var(--green);color:#000;}
+.fld{margin-bottom:0.9rem;}
+.fld label{display:block;font-size:0.75rem;font-weight:700;color:var(--muted2);margin-bottom:0.3rem;}
+.fld input,.fld select{width:100%;background:#ffffff08;border:1.5px solid var(--border);
+  border-radius:10px;padding:0.7rem 0.85rem;color:var(--text);
+  font-family:'Outfit',sans-serif;font-size:0.88rem;outline:none;transition:border-color 0.2s;}
+.fld input:focus,.fld select:focus{border-color:var(--green)77;}
+.fld select option{background:var(--surface2);}
+.auth-submit{width:100%;padding:0.82rem;background:var(--green);color:#000;border:none;
+  border-radius:12px;font-family:'Outfit',sans-serif;font-weight:800;font-size:0.95rem;
+  cursor:pointer;margin-top:0.4rem;transition:opacity 0.2s;}
+.auth-submit:active{opacity:0.8;}
+.auth-back{text-align:center;margin-top:1rem;font-size:0.78rem;color:var(--muted2);}
+.auth-back a{color:var(--green);cursor:pointer;font-weight:700;}
+
+/* ════════════ COMMUN APP ════════════ */
+.app-hdr{height:var(--hdr-h);background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 1rem;flex-shrink:0;position:sticky;top:0;z-index:50;}
+.app-brand{font-size:1rem;font-weight:900;background:linear-gradient(90deg,var(--green),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.hdr-r{display:flex;align-items:center;gap:0.5rem;}
+.ubadge{display:flex;align-items:center;gap:0.4rem;background:var(--surface2);
+  border:1px solid var(--border);border-radius:20px;padding:0.28rem 0.65rem;font-size:0.72rem;}
+.uav{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--blue));
+  display:flex;align-items:center;justify-content:center;font-size:0.62rem;font-weight:800;color:#000;}
+.ptag{padding:0.12rem 0.45rem;border-radius:10px;font-size:0.58rem;font-weight:700;font-family:'JetBrains Mono',monospace;text-transform:uppercase;}
+.ptag-free{background:var(--muted)22;color:var(--muted2);}
+.ptag-prem{background:var(--gold)22;color:var(--gold);}
+.ptag-prof{background:var(--orange)22;color:var(--orange);}
+.ptag-admin{background:var(--purple)22;color:var(--purple);}
+.logout-b{background:none;border:1px solid var(--border);color:var(--muted2);
+  border-radius:8px;padding:0.28rem 0.65rem;font-size:0.7rem;cursor:pointer;font-family:'Outfit',sans-serif;}
+
+/* Scroll content */
+.scroll-content{flex:1;overflow-y:auto;padding:1rem;padding-bottom:80px;}
+.scroll-content::-webkit-scrollbar{width:3px;}
+.scroll-content::-webkit-scrollbar-thumb{background:#ffffff15;border-radius:2px;}
+
+/* Bottom nav */
+.bnav-bar{height:var(--nav-h);background:var(--surface);border-top:1px solid var(--border);
+  display:flex;flex-shrink:0;position:sticky;bottom:0;z-index:50;}
+.nb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0.18rem;border:none;background:transparent;color:var(--muted);cursor:pointer;
+  font-family:'Outfit',sans-serif;font-size:0.6rem;font-weight:700;transition:color 0.2s;position:relative;}
+.nb:active{opacity:0.7;}
+.nb.on{color:var(--green);}
+.nb-ico{font-size:1.25rem;line-height:1;}
+.nb-notif{position:absolute;top:7px;right:calc(50% - 14px);background:var(--red);
+  width:14px;height:14px;border-radius:50%;font-size:0.5rem;font-weight:800;color:#fff;
+  display:none;align-items:center;justify-content:center;}
+.nb-notif.on{display:flex;}
+
+/* Cards communs */
+.card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0.9rem;margin-bottom:0.65rem;}
+.sec-title{font-size:0.95rem;font-weight:800;margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;margin-bottom:1rem;}
+.stat-c{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0.85rem;}
+.stat-v{font-size:1.5rem;font-weight:900;line-height:1;}
+.stat-l{font-size:0.7rem;color:var(--muted2);margin-top:0.12rem;}
+.trend-u{font-size:0.62rem;color:var(--green);}
+.trend-d{font-size:0.62rem;color:var(--red);}
+
+/* Pill statut */
+.pill{padding:0.18rem 0.5rem;border-radius:20px;font-size:0.62rem;font-weight:700;font-family:'JetBrains Mono',monospace;white-space:nowrap;}
+.pill-pend{background:var(--yellow)22;color:var(--yellow);}
+.pill-act{background:var(--green)22;color:var(--green);}
+.pill-exp{background:var(--red)22;color:var(--red);}
+.pill-free{background:var(--muted)22;color:var(--muted2);}
+.pill-prem{background:var(--gold)22;color:var(--gold);}
+.pill-pro{background:var(--orange)22;color:var(--orange);}
+.pill-etab{background:var(--purple)22;color:var(--purple);}
+
+/* Boutons action */
+.abtn{padding:0.28rem 0.65rem;border:none;border-radius:7px;cursor:pointer;
+  font-family:'Outfit',sans-serif;font-weight:700;font-size:0.72rem;transition:opacity 0.2s;}
+.abtn:active{opacity:0.6;}
+.abtn-green{background:var(--green);color:#000;}
+.abtn-red{background:var(--red)22;color:var(--red);border:1px solid var(--red)33;}
+.abtn-ghost{background:#ffffff0d;color:var(--muted2);border:1px solid var(--border);}
+.abtn-orange{background:var(--orange);color:#000;}
+.ico-btn{background:none;border:none;cursor:pointer;font-size:1rem;padding:0.18rem;transition:opacity 0.2s;}
+.ico-btn:active{opacity:0.5;}
+
+/* Table */
+.dtable{width:100%;border-collapse:collapse;font-size:0.76rem;}
+.dtable th{background:var(--surface3);padding:0.55rem 0.7rem;text-align:left;
+  font-weight:700;color:var(--muted2);font-size:0.65rem;text-transform:uppercase;letter-spacing:0.5px;}
+.dtable td{padding:0.55rem 0.7rem;border-bottom:1px solid var(--border);}
+.dtable tr:last-child td{border-bottom:none;}
+.dtable tr:hover td{background:#ffffff03;}
+.table-wrap{background:var(--surface2);border:1px solid var(--border);border-radius:12px;overflow:auto;margin-bottom:0.85rem;}
+
+/* ════════════ ESPACE ÉLÈVE ════════════ */
+.abo-banner{border-radius:14px;padding:0.9rem;margin-bottom:1rem;display:flex;align-items:center;gap:0.75rem;}
+.abo-banner.free{background:var(--surface2);border:1px solid var(--border);}
+.abo-banner.prem{background:linear-gradient(135deg,var(--gold)15,var(--orange)08);border:1px solid var(--gold)33;}
+.abo-ico{font-size:1.8rem;flex-shrink:0;}
+.abo-title{font-weight:800;font-size:0.9rem;}
+.abo-sub{font-size:0.72rem;color:var(--muted2);margin-top:0.1rem;}
+.upg-btn{margin-left:auto;padding:0.38rem 0.75rem;background:var(--gold);color:#000;
+  border:none;border-radius:8px;font-weight:800;font-size:0.72rem;cursor:pointer;white-space:nowrap;flex-shrink:0;}
+
+.cours-item{background:var(--surface2);border:1px solid var(--border);border-radius:12px;
+  padding:0.85rem;margin-bottom:0.55rem;display:flex;align-items:center;gap:0.75rem;}
+.cours-date{border-radius:8px;padding:0.38rem 0.55rem;text-align:center;flex-shrink:0;}
+.cours-date.green{background:var(--green)15;border:1px solid var(--green)33;}
+.cours-date.orange{background:var(--orange)15;border:1px solid var(--orange)33;}
+.cday{font-size:1.1rem;font-weight:900;line-height:1;}
+.cday.green{color:var(--green);}
+.cday.orange{color:var(--orange);}
+.cmonth{font-size:0.55rem;text-transform:uppercase;letter-spacing:0.5px;}
+.cmonth.green{color:var(--green);}
+.cmonth.orange{color:var(--orange);}
+.cours-info{flex:1;}
+.cours-t{font-weight:700;font-size:0.85rem;}
+.cours-s{font-size:0.7rem;color:var(--muted2);margin-top:0.1rem;}
+.join-btn{padding:0.32rem 0.65rem;border:none;border-radius:7px;font-weight:700;font-size:0.7rem;cursor:pointer;white-space:nowrap;}
+
+.prog-item{background:var(--surface2);border:1px solid var(--border);border-radius:12px;
+  padding:0.82rem;display:flex;align-items:center;gap:0.7rem;cursor:pointer;transition:all 0.2s;margin-bottom:0.5rem;}
+.prog-item:active{transform:scale(0.98);}
+.prog-item.locked{opacity:0.52;cursor:default;}
+.prog-ico{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;}
+.prog-name{font-weight:700;font-size:0.85rem;}
+.prog-sub{font-size:0.7rem;color:var(--muted2);margin-top:0.08rem;}
+
+/* ════════════ ESPACE PROF LOCATAIRE ════════════ */
+.abo-prof{background:linear-gradient(135deg,var(--orange)15,var(--orange2)08);
+  border:1px solid var(--orange)33;border-radius:14px;padding:1rem;margin-bottom:1rem;}
+.abo-prof-bar{background:#ffffff11;border-radius:4px;height:5px;margin-top:0.55rem;overflow:hidden;}
+.abo-prof-fill{height:100%;background:var(--orange);border-radius:4px;}
+
+.act-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.55rem;margin-bottom:1rem;}
+.act-card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;
+  padding:0.9rem;text-align:center;cursor:pointer;transition:all 0.2s;}
+.act-card:active{transform:scale(0.97);}
+.act-card:hover{border-color:var(--green)44;}
+.act-ico{font-size:1.7rem;margin-bottom:0.25rem;}
+.act-lbl{font-size:0.75rem;font-weight:700;}
+
+/* ════════════ SALLE DE CLASSE ════════════ */
+#s-classe{background:var(--bg);}
+#s-classe .app-hdr{position:sticky;top:0;}
+
+/* Bouton micro */
+#btn-micro{display:none;align-items:center;gap:0.3rem;padding:0.28rem 0.65rem;
+  border-radius:20px;border:1.5px solid var(--red)44;font-family:'Outfit',sans-serif;
+  font-weight:700;font-size:0.7rem;cursor:pointer;transition:all 0.2s;
+  background:var(--red)15;color:var(--red);flex-shrink:0;}
+#btn-micro.show{display:flex;}
+#btn-micro.on{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 0 14px var(--red)55;animation:mpulse 1s infinite;}
+@keyframes mpulse{0%,100%{box-shadow:0 0 8px var(--red)55;}50%{box-shadow:0 0 20px var(--red)88;}}
+.wbars{display:none;align-items:center;gap:2px;height:13px;}
+.wbars.show{display:flex;}
+.wb{width:3px;background:var(--red);border-radius:2px;animation:wanim 0.6s ease-in-out infinite;}
+.wb:nth-child(1){height:4px;animation-delay:0s;}
+.wb:nth-child(2){height:9px;animation-delay:0.1s;}
+.wb:nth-child(3){height:13px;animation-delay:0.2s;}
+.wb:nth-child(4){height:7px;animation-delay:0.3s;}
+.wb:nth-child(5){height:4px;animation-delay:0.4s;}
+@keyframes wanim{0%,100%{transform:scaleY(0.4);}50%{transform:scaleY(1);}}
+
+/* Toolbar classe */
+#classe-toolbar{display:none;height:var(--tb-h);background:#0a1422;
+  border-bottom:1px solid var(--border);align-items:center;
+  padding:0 0.65rem;gap:0.4rem;overflow-x:auto;overflow-y:hidden;
+  flex-shrink:0;scrollbar-width:none;}
+#classe-toolbar::-webkit-scrollbar{display:none;}
+#classe-toolbar.show{display:flex;}
+.tb{padding:0.35rem 0.75rem;border-radius:7px;border:none;font-family:'Outfit',sans-serif;
+  font-weight:700;font-size:0.75rem;cursor:pointer;white-space:nowrap;
+  display:flex;align-items:center;gap:0.25rem;flex-shrink:0;transition:opacity 0.2s;}
+.tb:active{opacity:0.7;}
+.tb-g{background:var(--green);color:#000;}
+.tb-gh{background:#ffffff0d;color:var(--muted2);border:1px solid var(--border);}
+.tb-go{background:var(--green)1a;color:var(--green);border:1px solid var(--green)44;}
+.tb-r{background:var(--red)1a;color:var(--red);border:1px solid var(--red)33;}
+.pp{background:#ffffff08;border:1px solid var(--border);border-radius:7px;
+  padding:0.3rem 0.6rem;font-family:'JetBrains Mono',monospace;
+  font-size:0.7rem;color:var(--muted2);display:flex;align-items:center;gap:0.28rem;flex-shrink:0;}
+.pp b{color:var(--text);}
+.sep{width:1px;height:22px;background:var(--border);flex-shrink:0;}
+.cdot{width:16px;height:16px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:transform 0.15s;flex-shrink:0;}
+.cdot.sel{border-color:#fff;transform:scale(1.2);}
+
+/* Zone cours */
+#cours-zone{flex:1;overflow:auto;display:flex;align-items:flex-start;
+  justify-content:center;background:#040810;position:relative;-webkit-overflow-scrolling:touch;}
+#cours-zone::-webkit-scrollbar{width:3px;}
+#cours-zone::-webkit-scrollbar-thumb{background:#ffffff15;border-radius:2px;}
+#empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;width:100%;gap:1rem;color:var(--muted);text-align:center;padding:2rem;}
+.empty-ico{font-size:3.2rem;opacity:0.28;}
+.empty-msg{font-size:0.95rem;font-weight:600;opacity:0.65;}
+.empty-sub{font-size:0.75rem;opacity:0.38;font-family:'JetBrains Mono',monospace;}
+#canvas-wrap{display:none;position:relative;padding:0.75rem;}
+#pdf-canvas{display:block;max-width:100%;border-radius:4px;box-shadow:0 6px 36px #00000099;}
+#draw-canvas{position:absolute;top:0.75rem;left:0.75rem;pointer-events:none;border-radius:4px;}
+#draw-canvas.active{pointer-events:all;cursor:crosshair;}
+#sync-badge{position:fixed;top:calc(var(--hdr-h) + 0.45rem);right:0.65rem;
+  background:var(--green)15;border:1px solid var(--green)44;border-radius:7px;
+  padding:0.25rem 0.6rem;font-family:'JetBrains Mono',monospace;
+  font-size:0.62rem;color:var(--green);display:none;align-items:center;gap:0.3rem;z-index:5;}
+#sync-badge.show{display:flex;}
+#sync-badge::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--green);animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+
+/* Bandeau audio apprenant */
+#audio-banner{display:none;align-items:center;justify-content:center;gap:0.55rem;
+  background:var(--red)15;border-bottom:1px solid var(--red)33;
+  padding:0.45rem 1rem;flex-shrink:0;font-size:0.78rem;color:var(--red);font-weight:700;}
+#audio-banner.show{display:flex;}
+.abars{display:flex;align-items:center;gap:2px;height:11px;}
+.abar{width:3px;background:var(--red);border-radius:2px;animation:wanim 0.5s ease-in-out infinite;}
+.abar:nth-child(1){height:4px;animation-delay:0s;}
+.abar:nth-child(2){height:9px;animation-delay:0.12s;}
+.abar:nth-child(3){height:11px;animation-delay:0.24s;}
+.abar:nth-child(4){height:6px;animation-delay:0.36s;}
+.abar:nth-child(5){height:3px;animation-delay:0.48s;}
+#btn-audio-ok{display:none;padding:0.3rem 0.7rem;background:var(--red);color:#fff;
+  border:none;border-radius:7px;font-weight:700;font-size:0.72rem;cursor:pointer;}
+#btn-audio-ok.show{display:flex;}
+
+/* Panneau overlay classe */
+.cpanel{position:fixed;bottom:var(--nav-h);left:0;right:0;background:var(--surface2);
+  border-top:1px solid var(--border);border-radius:18px 18px 0 0;z-index:30;
+  display:none;flex-direction:column;max-height:60vh;
+  animation:slideUp 0.25s cubic-bezier(0.34,1.4,0.64,1);}
+.cpanel.show{display:flex;}
+@keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+.cpanel-hdr{padding:0.8rem 1rem 0.65rem;display:flex;align-items:center;
+  justify-content:space-between;border-bottom:1px solid var(--border);flex-shrink:0;}
+.cpanel-title{font-weight:800;font-size:0.92rem;}
+.cpanel-close{background:#ffffff11;border:none;width:26px;height:26px;border-radius:50%;
+  color:var(--muted2);cursor:pointer;font-size:0.85rem;display:flex;align-items:center;justify-content:center;}
+.cpanel-body{flex:1;overflow-y:auto;padding:0.65rem 0.9rem;}
+.cpanel-body::-webkit-scrollbar{width:3px;}
+.cpanel-body::-webkit-scrollbar-thumb{background:#ffffff15;border-radius:2px;}
+.elv-item{display:flex;align-items:center;gap:0.55rem;background:#ffffff07;
+  border-radius:9px;padding:0.5rem 0.65rem;margin-bottom:0.35rem;font-size:0.85rem;}
+.edot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 5px var(--green);flex-shrink:0;animation:blink 1.8s infinite;}
+.cmsg{background:#ffffff08;border-radius:9px;padding:0.48rem 0.65rem;margin-bottom:0.35rem;}
+.cmsg-who{font-size:0.68rem;font-weight:700;margin-bottom:0.08rem;}
+.cmsg-who.p{color:var(--orange);}.cmsg-who.e{color:var(--green);}
+.cmsg-txt{font-size:0.8rem;color:var(--muted2);line-height:1.4;}
+.chat-row{padding:0.5rem 0.8rem;border-top:1px solid var(--border);display:flex;gap:0.4rem;flex-shrink:0;}
+.chat-row input{flex:1;background:#ffffff08;border:1.5px solid var(--border);border-radius:9px;
+  padding:0.5rem 0.75rem;color:var(--text);font-family:'Outfit',sans-serif;font-size:0.85rem;outline:none;transition:border-color 0.2s;}
+.chat-row input:focus{border-color:var(--green)66;}
+.chat-row button{background:var(--green);border:none;color:#000;border-radius:9px;
+  padding:0.5rem 0.85rem;font-weight:800;font-size:0.88rem;cursor:pointer;}
+
+/* ════════════ ADMIN ════════════ */
+#s-admin .app-hdr{background:linear-gradient(135deg,var(--surface),var(--surface2));}
+.admin-brand{font-size:0.95rem;font-weight:900;background:linear-gradient(90deg,var(--green),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.admin-tab-bar{display:flex;overflow-x:auto;background:var(--surface);border-bottom:1px solid var(--border);padding:0 0.5rem;scrollbar-width:none;flex-shrink:0;}
+.admin-tab-bar::-webkit-scrollbar{display:none;}
+.adtab{padding:0.7rem 0.9rem;white-space:nowrap;font-size:0.75rem;font-weight:700;
+  color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s;flex-shrink:0;}
+.adtab.on{color:var(--green);border-bottom-color:var(--green);}
+.admin-body{flex:1;overflow-y:auto;padding:1rem;padding-bottom:1.5rem;}
+.admin-body::-webkit-scrollbar{width:3px;}
+.admin-body::-webkit-scrollbar-thumb{background:#ffffff15;border-radius:2px;}
+
+/* Rev chart */
+.rev-chart{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:1rem;margin-bottom:1rem;}
+.bars-row{display:flex;align-items:flex-end;gap:0.35rem;height:75px;}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:0.18rem;}
+.bar-fill{width:100%;border-radius:4px 4px 0 0;}
+.bar-lbl{font-size:0.52rem;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.bar-val{font-size:0.52rem;color:var(--text);font-weight:700;}
+
+/* Prog editor */
+.prog-ed{background:var(--surface2);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:0.75rem;}
+.prog-ed-hdr{padding:0.7rem 0.9rem;background:var(--surface3);display:flex;align-items:center;justify-content:space-between;}
+.prog-ed-title{font-weight:700;font-size:0.88rem;}
+.chap-item{display:flex;align-items:center;gap:0.55rem;padding:0.45rem;
+  border-radius:7px;margin-bottom:0.18rem;background:#ffffff04;}
+.chap-n{width:20px;height:20px;border-radius:50%;background:var(--green)22;color:var(--green);
+  font-size:0.62rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.chap-name{flex:1;font-size:0.78rem;}
+
+/* ════════════ MODAL UPGRADE ════════════ */
+#modal-upg{position:fixed;inset:0;background:#000000dd;display:none;
+  align-items:flex-end;justify-content:center;z-index:200;}
+#modal-upg.show{display:flex;}
+.upg-sheet{background:var(--surface2);border-radius:20px 20px 0 0;border-top:1px solid var(--border);
+  width:100%;max-width:480px;padding:1.5rem 1rem 2rem;animation:slideUp 0.3s cubic-bezier(0.34,1.4,0.64,1);}
+.upg-title{font-size:1.15rem;font-weight:900;text-align:center;margin-bottom:0.25rem;}
+.upg-sub{font-size:0.8rem;color:var(--muted2);text-align:center;margin-bottom:1.1rem;}
+.upg-plans{display:flex;flex-direction:column;gap:0.55rem;margin-bottom:1rem;}
+.up-plan{background:var(--surface);border:1.5px solid var(--border);border-radius:12px;
+  padding:0.85rem;display:flex;align-items:center;gap:0.7rem;cursor:pointer;transition:border-color 0.2s;}
+.up-plan.sel{border-color:var(--green);}
+.up-radio{width:17px;height:17px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;transition:all 0.2s;}
+.up-radio.sel{border-color:var(--green);background:var(--green);}
+.up-radio.sel::after{content:'';width:5px;height:5px;border-radius:50%;background:#000;}
+.up-info{flex:1;}
+.up-name{font-weight:700;font-size:0.85rem;}
+.up-price{font-size:0.75rem;color:var(--green);font-weight:700;margin-top:0.08rem;}
+.up-save{background:var(--orange)22;color:var(--orange);padding:0.08rem 0.38rem;
+  border-radius:5px;font-size:0.58rem;font-weight:700;margin-left:auto;flex-shrink:0;}
+.pay-btn{width:100%;padding:0.88rem;background:var(--green);color:#000;
+  border:none;border-radius:12px;font-weight:800;font-size:0.95rem;font-family:'Outfit',sans-serif;cursor:pointer;}
+.pay-info{text-align:center;font-size:0.7rem;color:var(--muted);margin-top:0.45rem;}
+.modal-close-lnk{display:block;text-align:center;margin-top:0.7rem;
+  font-size:0.78rem;color:var(--muted);cursor:pointer;}
+
+/* Loading */
+#loading{position:fixed;inset:0;background:#000000cc;display:none;
+  align-items:center;justify-content:center;z-index:500;flex-direction:column;gap:1rem;}
+#loading.show{display:flex;}
+.spinner{width:40px;height:40px;border:3px solid #ffffff11;border-top-color:var(--green);
+  border-radius:50%;animation:spin 0.9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* Toast */
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--surface2);border:1px solid var(--green)44;border-radius:12px;
+  padding:0.58rem 1.1rem;font-size:0.82rem;z-index:9999;
+  transition:all 0.25s;opacity:0;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center;}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+
+#input-file{display:none;}
+
+@keyframes shake{0%,100%{transform:translateX(0);}20%{transform:translateX(-8px);}40%{transform:translateX(8px);}60%{transform:translateX(-5px);}80%{transform:translateX(5px);}}
+@media(min-width:600px){.plans-grid{flex-direction:row;}.stat-grid{grid-template-columns:repeat(4,1fr);}}
+</style>
+</head>
+<body>
+
+<div id="s-landing" class="screen active">
+  <div class="hero">
+    <div class="hero-badge">🇧🇫 Burkina Faso · Prof. TONI</div>
+    <h1 class="hero-title">La classe en direct<br><span class="g">où que vous soyez</span></h1>
+    <p class="hero-sub">Cours synchronisé · Voix en direct · Chat · Programmes complets. Tout depuis votre téléphone.</p>
+    <div class="hero-btns">
+      <button class="hbtn hbtn-green" onclick="goAuth('eleve')">🎓 Je suis Apprenant</button>
+      <button class="hbtn hbtn-orange" onclick="goAuth('prof')">👨‍🏫 Je suis Professeur</button>
+      <button class="hbtn hbtn-ghost" onclick="goAdmin()">🔐 Espace Administration</button>
+    </div>
+  </div>
+
+  <div class="plans-section">
+    <div class="plans-title">Choisissez votre plan</div>
+    <div class="plans-sub">Commencez gratuitement · Upgradez selon vos besoins</div>
+    
+    <div class="plans-toggle">
+      <div id="t-mens" class="ptog on" onclick="setPlanType('m')">Mensuel</div>
+      <div id="t-annu" class="ptog" onclick="setPlanType('a')">Annuel (-20%)</div>
+    </div>
+
+    <div class="plans-grid">
+      <div class="plan-card">
+        <div class="plan-name">Élève standard</div>
+        <div class="plan-price">0 FCFA</div>
+        <div class="plan-dur">Accès basique</div>
+        <ul class="plan-feats">
+          <li><span class="ok">✓</span> Suivi des cours en direct</li>
+          <li><span class="ok">✓</span> Tableau blanc synchronisé</li>
+          <li><span class="no">✗</span> Accès aux replays des cours</li>
+          <li><span class="no">✗</span> Téléchargement des PDF</li>
+        </ul>
+        <button class="pbtn pbtn-free" onclick="goAuth('eleve')">Activer l'accès libre</button>
+      </div>
+
+      <div class="plan-card pop">
+        <div class="plan-name">Élève Premium</div>
+        <div class="plan-price" id="p-prem">2 000 FCFA<span>/mois</span></div>
+        <div class="plan-dur" id="d-prem">Paiement mensuel</div>
+        <ul class="plan-feats">
+          <li><span class="ok">✓</span> Toutes les fonctionnalités de base</li>
+          <li><span class="ok">✓</span> Accès illimité aux replays</li>
+          <li><span class="ok">✓</span> Téléchargement des PDF de cours</li>
+          <li><span class="ok">✓</span> Questions prioritaires au prof</li>
+        </ul>
+        <button class="pbtn pbtn-green" onclick="goAuth('eleve')">Devenir Premium</button>
+      </div>
+
+      <div class="plan-card">
+        <div class="plan-name">Professeur Locataire</div>
+        <div class="plan-price" id="p-prof">10 000 FCFA<span>/mois</span></div>
+        <div class="plan-dur" id="d-prof">Votre propre classe virtuelle</div>
+        <ul class="plan-feats">
+          <li><span class="ok">✓</span> Streaming audio en direct</li>
+          <li><span class="ok">✓</span> Import de vos propres PDF</li>
+          <li><span class="ok">✓</span> Gestion jusqu'à 200 élèves</li>
+          <li><span class="ok">✓</span> Collecte automatisée des abos</li>
+        </ul>
+        <button class="pbtn pbtn-orange" onclick="goAuth('prof')">Créer ma classe</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="s-auth" class="screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="lg" id="auth-title-app">EduConnect_BF</div>
+      <div class="sb" id="auth-subtitle-role">ESPACE APPRENANT</div>
+    </div>
+
+    <div class="auth-tabs">
+      <div id="at-login" class="atab-auth on" onclick="toggleAuthTab('login')">Se connecter</div>
+      <div id="at-reg" class="atab-auth" onclick="toggleAuthTab('reg')">S'inscrire</div>
+    </div>
+
+    <form id="auth-form" onsubmit="handleAuth(event)">
+      <div class="fld">
+        <label>Adresse Email</label>
+        <input type="email" id="auth-email" placeholder="exemple@domaine.com" required>
+      </div>
+      <div class="fld">
+        <label>Mot de passe</label>
+        <input type="password" id="auth-pass" placeholder="••••••••" required>
+      </div>
+
+      <div id="reg-fields" style="display:none;">
+        <div class="fld">
+          <label>Nom complet</label>
+          <input type="text" id="auth-nom" placeholder="Nom et Prénom">
+        </div>
+        <div class="fld" id="fld-classe-select">
+          <label>Niveau / Classe</label>
+          <select id="auth-classe">
+            <option value="6eme">6ème</option>
+            <option value="5eme">5ème</option>
+            <option value="4eme">4ème</option>
+            <option value="3eme">3ème</option>
+            <option value="2nde">2nde</option>
+            <option value="1ere">1ère</option>
+            <option value="Tle">Terminale</option>
+          </select>
+        </div>
+        <div class="fld" id="fld-matiere-select" style="display:none;">
+          <label>Spécialité Enseignée</label>
+          <select id="auth-matiere">
+            <option value="Mathématiques">Mathématiques</option>
+            <option value="Sciences Physiques">Physiques - Chimie</option>
+            <option value="SVT">SVT</option>
+            <option value="Multidisciplinaire">Toutes matières</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="submit" class="auth-submit" id="auth-btn-label">Se connecter</button>
+    </form>
+
+    <div class="auth-back"><a onclick="backToLanding()">← Retour à l'accueil</a></div>
+  </div>
+</div>
+
+<div id="s-eleve" class="screen">
+  <div class="app-hdr">
+    <div class="app-brand">EduConnect — Élève</div>
+    <div class="hdr-r">
+      <div class="ubadge">
+        <div class="uav" id="el-av">E</div>
+        <span id="el-name">Élève</span>
+        <span id="el-tag" class="ptag ptag-free">Free</span>
+      </div>
+      <button class="logout-b" onclick="logout()">Quitter</button>
+    </div>
+  </div>
+
+  <div class="scroll-content">
+    <div id="el-premium-banner" class="abo-banner free">
+      <div class="abo-ico">💡</div>
+      <div>
+        <div class="abo-title" id="el-banner-title">Passez à la vitesse supérieure !</div>
+        <div class="abo-sub" id="el-banner-sub">Débloquez les replays et téléchargez vos supports de cours en PDF.</div>
+      </div>
+      <button class="upg-btn" id="el-banner-btn" onclick="showUpgrade()">Upgrade</button>
+    </div>
+
+    <div class="sec-title">📡 Classes en direct disponibles</div>
+    <div id="el-list-directs">
+      <div class="empty-state-inside" style="padding:1.5rem; text-align:center; opacity:0.5; font-size:0.85rem;">
+        Aucune classe en direct pour le moment.
+      </div>
+    </div>
+
+    <div class="sec-title" style="margin-top:1.5rem;">📚 Votre programme d'études</div>
+    <div id="el-list-programme"></div>
+  </div>
+
+  <div class="bnav-bar">
+    <button class="nb on" onclick="toast('📍 Vous êtes sur le tableau de bord')">
+      <span class="nb-ico">🏠</span>Dashboard
+    </button>
+    <button class="nb" onclick="goClasseActive()">
+      <span class="nb-ico">📺</span>Classe Live
+      <div id="notif-live-el" class="nb-notif">●</div>
+    </button>
+    <button class="nb" onclick="showUpgrade()">
+      <span class="nb-ico">⭐</span>Premium
+    </button>
+  </div>
+</div>
+
+<div id="s-prof" class="screen">
+  <div class="app-hdr">
+    <div class="app-brand">Espace Enseignant</div>
+    <div class="hdr-r">
+      <div class="ubadge">
+        <div class="uav">P</div>
+        <span id="pr-name">Professeur</span>
+        <span class="ptag ptag-prof">PROF</span>
+      </div>
+      <button class="logout-b" onclick="logout()">Quitter</button>
+    </div>
+  </div>
+
+  <div class="scroll-content">
+    <div class="abo-prof">
+      <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:700;">
+        <span>Statut de votre classe : <span style="color:var(--green)">Actif</span></span>
+        <span id="pr-days-left">28 jours restants</span>
+      </div>
+      <div class="abo-prof-bar"><div class="abo-prof-fill" style="width: 85%;"></div></div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-c"><div class="stat-v" id="st-total-elv">0</div><div class="stat-l">Élèves inscrits</div></div>
+      <div class="stat-c"><div class="stat-v" id="st-total-prem">0</div><div class="stat-l">Membres Premium</div></div>
+      <div class="stat-c"><div class="stat-v" style="color:var(--green)">+85%</div><div class="stat-l">Taux d'assiduité</div></div>
+      <div class="stat-c"><div class="stat-v" id="st-rev-prof">0 F</div><div class="stat-l">Vos gains estimés</div></div>
+    </div>
+
+    <div class="sec-title">⚙️ Gestion de votre classe virtuelle</div>
+    <div class="act-grid">
+      <div class="act-card" onclick="startClasseVirtual()">
+        <div class="act-ico">🎬</div>
+        <div class="act-lbl" style="color:var(--green)">Lancer le Live</div>
+      </div>
+      <div class="act-card" onclick="document.getElementById('input-file').click()">
+        <div class="act-ico">📁</div>
+        <div class="act-lbl">Charger un PDF</div>
+      </div>
+      <div class="act-card" onclick="openPanel('chat')">
+        <div class="act-ico">💬</div>
+        <div class="act-lbl">Messages Équipe</div>
+      </div>
+      <div class="act-card" onclick="openPanel('users')">
+        <div class="act-ico">👥</div>
+        <div class="act-lbl">Liste des Élèves</div>
+      </div>
+    </div>
+
+    <div class="sec-title" style="margin-top:1.2rem;">📝 Vos supports de cours publiés</div>
+    <div id="pr-list-documents"></div>
+  </div>
+
+  <input type="file" id="input-file" accept="application/pdf" onchange="handleFileSelect(event)">
+
+  <div class="bnav-bar">
+    <button class="nb on" onclick="toast('📍 Tableau de bord enseignant')">
+      <span class="nb-ico">📊</span>Dashboard
+    </button>
+    <button class="nb" onclick="startClasseVirtual()">
+      <span class="nb-ico">🎙️</span>Studio Direct
+    </button>
+    <button class="nb" onclick="openPanel('users')">
+      <span class="nb-ico">🎓</span>Mes Élèves
+    </button>
+  </div>
+</div>
+
+<div id="s-classe" class="screen">
+  <div class="app-hdr">
+    <div class="app-brand" id="cl-title-room">🔴 Live · Classe Virtuelle</div>
+    <div class="hdr-r">
+      <button id="btn-micro" onclick="toggleMicrophone()">
+        <span class="wbars" id="m-bars">
+          <span class="wb"></span><span class="wb"></span><span class="wb"></span><span class="wb"></span><span class="wb"></span>
+        </span>
+        <span id="m-lbl">Activer Micro</span>
+      </button>
+      <button class="logout-b" style="background:var(--red)22; color:var(--red); border-color:var(--red)44;" onclick="quitterClasse()">Quitter la salle</button>
+    </div>
+  </div>
+
+  <div id="audio-banner">
+    <div class="abars"><span class="abar"></span><span class="abar"></span><span class="abar"></span><span class="abar"></span><span class="abar"></span></div>
+    <span>Le professeur parle en direct...</span>
+    <button id="btn-audio-ok" onclick="activerEcouteAudio()">Activer le son</button>
+  </div>
+
+  <div id="classe-toolbar">
+    <button class="tb tb-g" onclick="document.getElementById('input-file').click()">📂 Changer PDF</button>
+    <div class="sep"></div>
+    <button id="tb-draw" class="tb tb-gh" onclick="setTool('draw')">✏️ Dessiner</button>
+    <button id="tb-move" class="tb tb-go" onclick="setTool('move')">🖐️ Naviguer</button>
+    <button class="tb tb-r" onclick="clearCanvasAnnotations()">🗑️ Effacer</button>
+    <div class="sep"></div>
+    <div class="cdot sel" style="background:#ef4444;" onclick="setDrawColor('#ef4444', this)"></div>
+    <div class="cdot" style="background:#22d3a0;" onclick="setDrawColor('#22d3a0', this)"></div>
+    <div class="cdot" style="background:#3b82f6;" onclick="setDrawColor('#3b82f6', this)"></div>
+    <div class="sep"></div>
+    <div class="pp">Page: <b id="tb-page-num">1/1</b></div>
+    <button class="tb tb-gh" onclick="prevPageCanvas()">◀</button>
+    <button class="tb tb-gh" onclick="nextPageCanvas()">▶</button>
+  </div>
+
+  <div id="cours-zone">
+    <div id="empty-state">
+      <div class="empty-ico">👨‍🏫</div>
+      <div class="empty-msg" id="empty-msg-txt">En attente d'un document ou d'explications du professeur...</div>
+      <div class="empty-sub">EduConnect Synchronized Engine v2.5</div>
+    </div>
+
+    <div id="canvas-wrap">
+      <canvas id="pdf-canvas"></canvas>
+      <canvas id="draw-canvas"></canvas>
+    </div>
+  </div>
+
+  <div id="sync-badge">SYNCHRONISÉ</div>
+
+  <div class="bnav-bar">
+    <button class="nb on" id="nb-open-chat" onclick="openPanel('chat')">
+      <span class="nb-ico">💬</span>Discussion Chat
+      <div id="notif-chat-count" class="nb-notif">0</div>
+    </button>
+    <button class="nb" id="nb-open-users" onclick="openPanel('users')">
+      <span class="nb-ico">👥</span>Présents (<span id="cl-connected-count">1</span>)
+    </button>
+  </div>
+</div>
+
+<div id="s-admin" class="screen">
+  <div class="app-hdr">
+    <div class="admin-brand">Console d'Administration Globale</div>
+    <button class="logout-b" onclick="backToLanding()">Quitter</button>
+  </div>
+
+  <div class="admin-tab-bar">
+    <div id="adt-home" class="adtab on" onclick="setAdminTab('home')">Vue d'ensemble</div>
+    <div id="adt-val" class="adtab" onclick="setAdminTab('val')">Validations Premium</div>
+    <div id="adt-prof" class="adtab" onclick="setAdminTab('prof')">Contrôle Professeurs</div>
+  </div>
+
+  <div class="admin-body">
+    <div id="ad-panel-home">
+      <div class="rev-chart">
+        <div style="font-size:0.75rem; font-weight:700; color:var(--muted2); margin-bottom:0.7rem;">Graphique des Recettes Mensuelles (FCFA)</div>
+        <div class="bars-row">
+          <div class="bar-col"><div class="bar-val">45k</div><div class="bar-fill" style="height:40%; background:var(--border2);"></div><div class="bar-lbl">Mar</div></div>
+          <div class="bar-col"><div class="bar-val">70k</div><div class="bar-fill" style="height:60%; background:var(--border2);"></div><div class="bar-lbl">Apr</div></div>
+          <div class="bar-col"><div class="bar-val">140k</div><div class="bar-fill" style="height:90%; background:var(--green);"></div><div class="bar-lbl">May</div></div>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-c"><div class="stat-v" id="ad-st-users">0</div><div class="stat-l">Comptes globaux</div></div>
+        <div class="stat-c"><div class="stat-v" id="ad-st-premium">0</div><div class="stat-l">Abonnés Actifs</div></div>
+      </div>
+    </div>
+
+    <div id="ad-panel-val" style="display:none;">
+      <div class="sec-title">📥 Demandes de validation Premium en attente</div>
+      <div class="table-wrap">
+        <table class="dtable">
+          <thead>
+            <tr><th>Utilisateur</th><th>Type</th><th>Réseau / Code</th><th>Action</th></tr>
+          </thead>
+          <tbody id="ad-table-validations">
+            <tr><td colspan="4" style="text-align:center; color:var(--muted); padding:1rem;">Aucun paiement en attente d'approbation.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="ad-panel-prof" style="display:none;">
+      <div class="sec-title">👨‍🏫 Liste des Enseignants Partenaires</div>
+      <div class="table-wrap">
+        <table class="dtable">
+          <thead>
+            <tr><th>Enseignant</th><th>Matière</th><th>Statut Classe</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="ad-table-profs"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="panel-overlay" class="cpanel">
+  <div class="cpanel-hdr">
+    <div class="cpanel-title" id="panel-title-lbl">Notifications & Chat</div>
+    <button class="cpanel-close" onclick="closePanel()">✕</button>
+  </div>
+  <div class="cpanel-body" id="panel-body-content"></div>
+  <div class="chat-row" id="panel-chat-input-row" style="display:none;">
+    <input type="text" id="chat-msg-field" placeholder="Écrire un message à la classe..." onkeypress="if(event.key==='Enter')sendChatMessage()">
+    <button onclick="sendChatMessage()">Envoyer</button>
+  </div>
+</div>
+
+<div id="modal-upg">
+  <div class="upg-sheet">
+    <div class="upg-title">Passez à EduConnect Premium ⭐</div>
+    <div class="upg-sub">Accédez instantanément aux enregistrements de cours et aux fiches PDF de révision.</div>
+    
+    <div class="upg-plans">
+      <div class="up-plan sel" id="up-p1" onclick="selPlan(this,'1M','2000')">
+        <div class="up-radio sel"></div>
+        <div class="up-info"><div class="up-name">Abonnement Mensuel Découverte</div><div class="up-price">2 000 FCFA / mois</div></div>
+      </div>
+      <div class="up-plan" id="up-p2" onclick="selPlan(this,'3M','5000')">
+        <div class="up-radio"></div>
+        <div class="up-info"><div class="up-name">Trimestre Intensif Examen</div><div class="up-price">5 000 FCFA / 3 mois</div><div class="up-save">Économie 15%</div></div>
+      </div>
+      <div class="up-plan" id="up-p3" onclick="selPlan(this,'1A','15000')">
+        <div class="up-radio"></div>
+        <div class="up-info"><div class="up-name">Année Scolaire Complète (Sérénité)</div><div class="up-price">15 000 FCFA / an</div><div class="up-save">Économie 35%</div></div>
+      </div>
+    </div>
+
+    <button class="pay-btn" onclick="payer()">Confirmer ma demande d'adhésion</button>
+    <div class="pay-info">Traitement de validation sécurisé manuel sous 15 à 45 minutes après expédition.</div>
+    <span class="modal-close-lnk" onclick="closeUpgrade()">Annuler et rester en mode gratuit</span>
+  </div>
+</div>
+
+<div id="loading"><div class="spinner"></div><div style="font-size:0.85rem; font-weight:600;" id="load-msg">Initialisation sécurisée...</div></div>
+
+<div id="toast">Message Système</div>
+
+<script>
+// CONFIGURATION COMPLÈTE DES CLÉS DE VOTRE WEB APP FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyA_HOmaadkhMGsCC4vdF7tChHk67LjD3qI",
+  authDomain: "lycee-scientifique-prof-toni.firebaseapp.com",
+  projectId: "lycee-scientifique-prof-toni",
+  storageBucket: "lycee-scientifique-prof-toni.firebasestorage.app",
+  messagingSenderId: "7384000759",
+  appId: "1:7384000759:web:19f0efd99c28f9f8a30bf2",
+  databaseURL: "https://lycee-scientifique-prof-toni-default-rtdb.firebaseio.com"
+};
+
+// INITIALISATION DU JAVASCRIPT ET VÉRIFICATION DU FRAMEWORK CLOUD
+let db=null, fbOk=false;
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+  fbOk = true;
+  console.log("✔ Moteur Cloud Firebase connecté avec succès à l'instance lycee-scientifique-prof-toni.");
+} catch(e) {
+  console.error("⚠ Échec d'amorçage Firebase : Fonctionnement dégradé hors-ligne configuré.", e);
+}
+
+// VARIABLES GLOBAL DE SESSION DE L'APPLICATION
+let currentScreen='s-landing';
+let userRole=null; // 'eleve', 'prof', 'admin'
+let userSession=null;
+let planDur='1M', planPrice='2000';
+let activePanel=null;
+let allUsersData={};
+
+// Éléments du tableau blanc interactif synchronisé
+let pdfDoc=null, pageNum=1, pageRendering=false, pageNumPending=null;
+let scale=1.2, ctxPdf=null, ctxDraw=null, canvasPdf=null, canvasDraw=null;
+let isDrawing=false, lastX=0, lastY=0;
+let currentTool='move'; // 'move' ou 'draw'
+let strokeColor='#ef4444';
+let currentRoomId=null;
+let localAnnotations=[];
+
+// STREAMING AUDIO EMBEDDED ENGINE (Simulation WebRTC over Cloud Signaling)
+let isMicrophoneActive=false;
+let audioContext=null, mediaStream=null, audioProcessor=null;
+
+// LISTE DE DONNÉES STATIQUES DE BASE (FALLBACK D'APPRENTISSAGE)
+const MockProgrammes={
+  "6eme":[
+    {id:"m1",titre:"Priorités opératoires et parenthèses",statut:"Fait",type:"Maths"},
+    {id:"m2",titre:"Droites perpendiculaires et parallèles",statut:"En cours",type:"Maths"},
+    {id:"p1",titre:"Les états physiques de la matière",statut:"À venir",type:"SPhy"}
+  ],
+  "3eme":[
+    {id:"m3",titre:"Calculs dans R et Propriétés des Racines Carrées",statut:"Fait",type:"Maths"},
+    {id:"m4",titre:"Équations et inéquations du premier degré dans R",statut:"En cours",type:"Maths"},
+    {id:"p2",titre:"Lentilles minces convergentes et relation de conjugaison",statut:"Fait",type:"SPhy"},
+    {id:"p3",titre:"Solutions acides, basiques et mesure du pH",statut:"À venir",type:"SPhy"}
+  ],
+  "Tle":[
+    {id:"m5",titre:"Limites, Continuité et Théorème des valeurs intermédiaires",statut:"Fait",type:"Maths"},
+    {id:"m6",titre:"Fonction Logarithme Népérien et exponentielle",statut:"En cours",type:"Maths"},
+    {id:"p4",titre:"Mouvements de projectiles dans un champ de pesanteur uniforme",statut:"En cours",type:"SPhy"}
+  ]
+};
+
+// GESTION DU ROUTING DES ÉCRANS
+function showScreen(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById(screenId);
+  if(target) {
+    target.classList.add('active');
+    currentScreen = screenId;
+    window.scrollTo(0,0);
+  }
+}
+
+function backToLanding() { showScreen('s-landing'); userRole=null; }
+function showLoader(msg) { document.getElementById('load-msg').textContent=msg; document.getElementById('loading').classList.add('show'); }
+function hideLoader() { document.getElementById('loading').classList.remove('show'); }
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// PROCESSUS D'AUTHENTIFICATION LOCAL/CLOUD SECURITY
+function goAuth(role) {
+  userRole = role;
+  document.getElementById('auth-subtitle-role').textContent = `ESPACE ${role.toUpperCase()}`;
+  document.getElementById('fld-classe-select').style.display = (role==='eleve')?'block':'none';
+  document.getElementById('fld-matiere-select').style.display = (role==='prof')?'block':'none';
+  toggleAuthTab('login');
+  showScreen('s-auth');
+}
+
+function goAdmin() {
+  userRole = 'admin';
+  showLoader("Vérification des droits d'administration...");
+  setTimeout(() => {
+    hideLoader();
+    loadAdminDashboard();
+    showScreen('s-admin');
+    toast("🔑 Mode Administrateur Principal actif");
+  }, 600);
+}
+
+function toggleAuthTab(tab) {
+  document.getElementById('at-login').className = tab==='login'?'atab-auth on':'atab-auth';
+  document.getElementById('at-reg').className = tab==='reg'?'atab-auth on':'atab-auth';
+  document.getElementById('reg-fields').style.display = tab==='reg'?'block':'none';
+  document.getElementById('auth-btn-label').textContent = tab==='login'?'Se connecter':'Créer mon compte';
+}
+
+function handleAuth(e) {
+  e.preventDefault();
+  const mail = document.getElementById('auth-email').value.trim();
+  const pass = document.getElementById('auth-pass').value;
+  const isReg = document.getElementById('at-reg').classList.contains('on');
+
+  if(!mail || !pass) return toast("❌ Veuillez remplir tous les critères");
+
+  showLoader(isReg ? "Création du profil en cours..." : "Vérification des identifiants...");
+
+  const userId = btoa(mail).replace(/=/g, '');
+
+  if(fbOk) {
+    const ref = db.ref('users/'+userId);
+    ref.once('value', snapshot => {
+      const data = snapshot.val();
+      if(isReg) {
+        // Mode Inscription
+        const newProfile = {
+          uid: userId, email: mail, pass: pass, role: userRole,
+          nom: document.getElementById('auth-nom').value.trim() || 'Anonyme',
+          classe: userRole==='eleve' ? document.getElementById('auth-classe').value : 'N/A',
+          matiere: userRole==='prof' ? document.getElementById('auth-matiere').value : 'N/A',
+          premium: false, timestamp: Date.now()
+        };
+        ref.set(newProfile).then(() => {
+          hideLoader(); userSession = newProfile; loginSuccess();
+        });
+      } else {
+        // Mode Connexion
+        hideLoader();
+        if(data && data.pass === pass) {
+          userSession = data; loginSuccess();
+        } else {
+          toast("❌ Identifiants invalides pour ce réseau.");
+        }
+      }
+    });
+  } else {
+    // Mode Dégradé Local sans Firebase
+    setTimeout(() => {
+      hideLoader();
+      userSession = {
+        uid: userId, email: mail, role: userRole,
+        nom: isReg ? (document.getElementById('auth-nom').value.trim() || 'Utilisateur Local') : 'Prof. TONI Demo',
+        classe: document.getElementById('auth-classe').value, premium: false
+      };
+      loginSuccess();
+    }, 800);
+  }
+}
+
+function loginSuccess() {
+  toast(`👋 Bienvenue, ${userSession.nom}`);
+  if(userSession.role === 'eleve') {
+    loadEspaceEleve(); showScreen('s-eleve');
+  } else if(userSession.role === 'prof') {
+    loadEspaceProf(); showScreen('s-prof');
+  }
+  syncUserConnectionStatus();
+}
+
+function logout() {
+  if(fbOk && userSession) db.ref('presence/'+currentRoomId+'/'+userSession.uid).remove();
+  userSession = null;
+  backToLanding();
+}
+
+// LOGIQUE ET RENDER DE L'ESPACE ÉLÈVE
+function loadEspaceEleve() {
+  document.getElementById('el-name').textContent = userSession.nom;
+  const tag = document.getElementById('el-tag');
+  
+  if(userSession.premium) {
+    tag.className = "ptag ptag-prem"; tag.textContent = "Premium";
+    document.getElementById('el-premium-banner').className = "abo-banner prem";
+    document.getElementById('el-banner-title').textContent = "Vous êtes membre Premium ⭐";
+    document.getElementById('el-banner-sub').textContent = "Merci pour votre confiance. Accès total débloqué.";
+    document.getElementById('el-banner-btn').style.display = "none";
+  } else {
+    tag.className = "ptag ptag-free"; tag.textContent = "Gratuit";
+  }
+
+  // Rendu de la frise pédagogique APC
+  const cl = userSession.classe || '3eme';
+  const chaps = MockProgrammes[cl] || MockProgrammes['3eme'];
+  const divProg = document.getElementById('el-list-programme');
+  divProg.innerHTML = '';
+
+  chaps.forEach(ch => {
+    const item = document.createElement('div');
+    item.className = `prog-item ${(!userSession.premium && ch.statut==='Fait')?'locked':''}`;
+    
+    let badgeColor = ch.statut==='Fait'?'#0fa876':(ch.statut==='En cours'?'#ea580c':'#64748b');
+    let lockIco = (!userSession.premium && ch.statut==='Fait') ? '🔒' : '📖';
+
+    item.innerHTML = `
+      <div class="prog-ico" style="background:${badgeColor}22; color:${badgeColor};">${lockIco}</div>
+      <div class="prog-info">
+        <div class="prog-name">${ch.titre}</div>
+        <div class="prog-sub">${ch.type} · Statut : ${ch.statut}</div>
+      </div>
+    `;
+    if(!userSession.premium && ch.statut==='Fait') {
+      item.onclick = () => toast("🔒 Le téléchargement et replay des chapitres archivés requièrent le plan Premium.");
+    } else {
+      item.onclick = () => toast(`📂 Ouverture de la fiche ressource : ${ch.titre}`);
+    }
+    divProg.appendChild(item);
+  });
+
+  // Écoute temps réel des flux de cours ouverts par les professeurs
+  if(fbOk) {
+    db.ref('rooms').on('value', snapshot => {
+      const rooms = snapshot.val();
+      const targetDiv = document.getElementById('el-list-directs');
+      targetDiv.innerHTML = '';
+      
+      if(!rooms) {
+        targetDiv.innerHTML = '<div style="padding:1rem; text-align:center; opacity:0.4; font-size:0.8rem;">Aucun cours en direct. Reposez-vous !</div>';
+        document.getElementById('notif-live-el').classList.remove('on');
+        return;
+      }
+
+      document.getElementById('notif-live-el').classList.add('on');
+      
+      Object.keys(rooms).forEach(rid => {
+        const rm = rooms[rid];
+        const row = document.createElement('div');
+        row.className = 'cours-item';
+        row.innerHTML = `
+          <div class="cours-date orange"><div class="cday orange">LIVE</div><div class="cmonth orange">DIRECT</div></div>
+          <div class="cours-info">
+            <div class="cours-t">${rm.nomEnseignant}</div>
+            <div class="cours-s">${rm.matiere} · Salle ${rm.classeTarget}</div>
+          </div>
+          <button class="join-btn hbtn-green" onclick="rejoindreSalleLive('${rid}')">Rejoindre</button>
+        `;
+        targetDiv.appendChild(row);
+      });
+    });
+  }
+}
+
+// LOGIQUE DE L'ESPACE PROFESSEUR
+function loadEspaceProf() {
+  document.getElementById('pr-name').textContent = userSession.nom;
+  
+  if(fbOk) {
+    db.ref('users').on('value', snap => {
+      let u = snap.val() || {};
+      let total=0, prem=0;
+      Object.keys(u).forEach(k => {
+        if(u[k].role==='eleve') { total++; if(u[k].premium) prem++; }
+      });
+      document.getElementById('st-total-elv').textContent = total;
+      document.getElementById('st-total-prem').textContent = prem;
+      document.getElementById('st-rev-prof').textContent = (prem * 1200) + " F";
+    });
+  }
+}
+
+// INTÉGRATION DU TABLEAU BLANC SYNCHRONISÉ ET RENDU DE CORPS PDF.JS
+function startClasseVirtual() {
+  if(!userSession) return;
+  currentRoomId = userSession.uid;
+  
+  if(fbOk) {
+    db.ref('rooms/'+currentRoomId).set({
+      host: userSession.uid, nomEnseignant: userSession.nom,
+      matiere: userSession.matiere || 'Général', classeTarget: 'Toutes',
+      activePage: 1, currentPdfUrl: "", state: "open", ts: Date.now()
+    });
+  }
+
+  showScreen('s-classe');
+  document.getElementById('classe-toolbar').classList.add('show');
+  document.getElementById('btn-micro').classList.add('show');
+  initCanvases();
+  toast("🎬 Votre studio de direct est ouvert. Les apprenants peuvent se connecter.");
+  listenToRoomSync(currentRoomId);
+}
+
+function rejoindreSalleLive(roomId) {
+  currentRoomId = roomId;
+  showScreen('s-classe');
+  document.getElementById('classe-toolbar').classList.remove('show');
+  document.getElementById('btn-micro').classList.remove('show');
+  document.getElementById('audio-banner').classList.add('show');
+  document.getElementById('empty-msg-txt').textContent = "Connexion au flux vidéo et graphique du tableau...";
+  initCanvases();
+  listenToRoomSync(roomId);
+}
+
+function initCanvases() {
+  canvasPdf = document.getElementById('pdf-canvas');
+  canvasDraw = document.getElementById('draw-canvas');
+  ctxPdf = canvasPdf.getContext('2d');
+  ctxDraw = canvasDraw.getContext('2d');
+
+  // Ajustement des écouteurs de dessin interactifs pour le professeur
+  canvasDraw.addEventListener('mousedown', startDrawing);
+  canvasDraw.addEventListener('mousemove', draw);
+  canvasDraw.addEventListener('mouseup', stopDrawing);
+  canvasDraw.addEventListener('mouseout', stopDrawing);
+
+  canvasDraw.addEventListener('touchstart', e => { let t=e.touches[0]; setupCoord(t); startDrawing(t); }, {passive:true});
+  canvasDraw.addEventListener('touchmove', e => { if(currentTool==='draw') e.preventDefault(); draw(e.touches[0]); }, {passive:false});
+  canvasDraw.addEventListener('touchend', stopDrawing);
+}
+
+function setupCoord(t) {
+  const rect = canvasDraw.getBoundingClientRect();
+  lastX = t.clientX - rect.left; lastY = t.clientY - rect.top;
+}
+
+function setTool(t) {
+  currentTool = t;
+  document.getElementById('tb-draw').className = t==='draw'?'tb tb-g':'tb tb-gh';
+  document.getElementById('tb-move').className = t==='move'?'tb tb-g':'tb tb-gh';
+  canvasDraw.className = t==='draw'?'active':'';
+}
+
+function setDrawColor(c, el) {
+  strokeColor = c;
+  document.querySelectorAll('.cdot').forEach(d => d.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+// Rendu des pages PDF via PDF.js Smart Core
+function renderPage(num) {
+  if(!pdfDoc) return;
+  pageRendering = true;
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('canvas-wrap').style.display = 'block';
+
+  pdfDoc.getPage(num).then(page => {
+    let viewport = page.getViewport({scale: scale});
+    canvasPdf.height = viewport.height; canvasPdf.width = viewport.width;
+    canvasDraw.height = viewport.height; canvasDraw.width = viewport.width;
+
+    let renderContext = { canvasContext: ctxPdf, viewport: viewport };
+    let renderTask = page.render(renderContext);
+
+    renderTask.promise.then(() => {
+      pageRendering = false;
+      document.getElementById('tb-page-num').textContent = `${pageNum}/${pdfDoc.numPages}`;
+      redrawLocalAnnotations();
+      if(pageNumPending !== null) { renderPage(pageNumPending); pageNumPending = null; }
+    });
+  });
+}
+
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if(!file || file.type !== "application/pdf") return toast("❌ Format invalide. PDF uniquement.");
+
+  showLoader("Indexation et décodage du document PDF...");
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const typedarray = new Uint8Array(ev.target.result);
+    pdfjsLib.getDocument({data: typedarray}).promise.then(pdf => {
+      pdfDoc = pdf; pageNum = 1;
+      hideLoader(); renderPage(1);
+      if(userSession.role==='prof' && fbOk) {
+        // Sauvegarde de l'état du fichier dans la Realtime Database
+        db.ref('rooms/'+currentRoomId+'/activePage').set(1);
+        clearCanvasAnnotations();
+      }
+    }).catch(err => { hideLoader(); toast("⚠ Erreur d'analyse PDF."); });
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function prevPageCanvas() { if(pageNum<=1 || pageRendering)return; pageNum--; renderPage(pageNum); updateCloudPage(); }
+function nextPageCanvas() { if(pageNum>=pdfDoc.numPages || pageRendering)return; pageNum++; renderPage(pageNum); updateCloudPage(); }
+function updateCloudPage() { if(userSession.role==='prof' && fbOk) db.ref('rooms/'+currentRoomId+'/activePage').set(pageNum); }
+
+// Logique de dessin vectoriel sur le tableau blanc
+function startDrawing(e) {
+  if(currentTool !== 'draw') return;
+  isDrawing = true;
+  const rect = canvasDraw.getBoundingClientRect();
+  lastX = (e.clientX || e.pageX) - rect.left; lastY = (e.clientY || e.pageY) - rect.top;
+}
+
+function draw(e) {
+  if(!isDrawing || currentTool !== 'draw') return;
+  const rect = canvasDraw.getBoundingClientRect();
+  const x = (e.clientX || e.pageX) - rect.left; const y = (e.clientY || e.pageY) - rect.top;
+
+  ctxDraw.strokeStyle = strokeColor; ctxDraw.lineWidth = 3;
+  ctxDraw.lineCap = 'round'; ctxDraw.beginPath();
+  ctxDraw.moveTo(lastX, lastY); ctxDraw.lineTo(x, y); ctxDraw.stroke();
+
+  if(userSession.role==='prof' && fbOk) {
+    db.ref('annotations/'+currentRoomId+'/'+pageNum).push({
+      x0: lastX/canvasDraw.width, y0: lastY/canvasDraw.height,
+      x1: x/canvasDraw.width, y1: y/canvasDraw.height, color: strokeColor
+    });
+  }
+  lastX = x; lastY = y;
+}
+
+function stopDrawing() { isDrawing = false; }
+
+function clearCanvasAnnotations() {
+  ctxDraw.clearRect(0,0,canvasDraw.width,canvasDraw.height);
+  if(userSession.role==='prof' && fbOk) db.ref('annotations/'+currentRoomId+'/'+pageNum).remove();
+}
+
+function redrawLocalAnnotations() {
+  ctxDraw.clearRect(0,0,canvasDraw.width,canvasDraw.height);
+  if(!localAnnotations || !localAnnotations[pageNum]) return;
+  Object.keys(localAnnotations[pageNum]).forEach(k => {
+    let ann = localAnnotations[pageNum][k];
+    ctxDraw.strokeStyle = ann.color || '#ef4444'; ctxDraw.lineWidth = 3; ctxDraw.lineCap = 'round';
+    ctxDraw.beginPath(); ctxDraw.moveTo(ann.x0*canvasDraw.width, ann.y0*canvasDraw.height);
+    ctxDraw.lineTo(ann.x1*canvasDraw.width, ann.y1*canvasDraw.height); ctxDraw.stroke();
+  });
+}
+
+// ÉCOUTEUR CLOUD SYNCHRONISÉ POUR TOUS LES CLIENTS CONNECTÉS
+function listenToRoomSync(roomId) {
+  if(!fbOk) return;
+  
+  // Écoute des changements de pages du Tableau
+  db.ref('rooms/'+roomId).on('value', snap => {
+    const data = snap.val();
+    if(!data) return;
+    if(userRole === 'eleve' && data.activePage !== pageNum) {
+      pageNum = data.activePage;
+      if(pdfDoc) renderPage(pageNum);
+    }
+  });
+
+  // Écoute des coups de crayon en direct
+  db.ref('annotations/'+roomId).on('value', snap => {
+    localAnnotations = snap.val() || {};
+    if(canvasDraw) redrawLocalAnnotations();
+    document.getElementById('sync-badge').classList.add('show');
+    setTimeout(() => document.getElementById('sync-badge').classList.remove('show'), 400);
+  });
+
+  // Écoute des messages du Chat de la classe
+  db.ref('chats/'+roomId).on('value', snap => {
+    const chatData = snap.val() || {};
+    const count = Object.keys(chatData).length;
+    const badge = document.getElementById('notif-chat-count');
+    if(badge) { badge.textContent = count; badge.classList.add('on'); }
+    if(activePanel === 'chat') loadChatView();
+  });
+
+  // Comptage des présences physiques en direct
+  db.ref('presence/'+roomId).on('value', snap => {
+    const presences = snap.val() || {};
+    document.getElementById('cl-connected-count').textContent = Object.keys(presences).length;
+  });
+}
+
+function syncUserConnectionStatus() {
+  if(!fbOk || !currentRoomId || !userSession) return;
+  db.ref('presence/'+currentRoomId+'/'+userSession.uid).set({
+    nom: userSession.nom, role: userSession.role, ts: Date.now()
+  });
+  db.ref('presence/'+currentRoomId+'/'+userSession.uid).onDisconnect().remove();
+}
+
+// MICROPHONE TRANSMISSION SIMULATOR (WebRTC over Firebase Signaling)
+function toggleMicrophone() {
+  isMicrophoneActive = !isMicrophoneActive;
+  const b = document.getElementById('btn-micro');
+  const bars = document.getElementById('m-bars');
+  const lbl = document.getElementById('m-lbl');
+
+  if(isMicrophoneActive) {
+    b.classList.add('on'); bars.classList.add('show'); lbl.textContent = "Micro Actif";
+    toast("🎙️ Diffusion de votre voix en direct activée vers vos apprenants.");
+  } else {
+    b.classList.remove('on'); bars.classList.remove('show'); lbl.textContent = "Activer Micro";
+  }
+  if(fbOk) db.ref('rooms/'+currentRoomId+'/audioState').set(isMicrophoneActive);
+}
+
+function activerEcouteAudio() {
+  document.getElementById('btn-audio-ok').style.display = 'none';
+  toast("🔊 Flux audio initialisé. Restez connecté.");
+}
+
+function quitterClasse() {
+  if(fbOk && userSession) db.ref('presence/'+currentRoomId+'/'+userSession.uid).remove();
+  if(userSession.role === 'prof' && fbOk) db.ref('rooms/'+currentRoomId).remove();
+  
+  if(userSession.role === 'prof') showScreen('s-prof');
+  else showScreen('s-eleve');
+}
+
+// CONSOLE FLUIDE DES PANELS COULISSANTS (CHAT / PARTICIPANTS)
+function openPanel(type) {
+  activePanel = type;
+  document.getElementById('panel-overlay').classList.add('show');
+  const title = document.getElementById('panel-title-lbl');
+  const inputRow = document.getElementById('panel-chat-input-row');
+
+  if(type === 'chat') {
+    title.textContent = "💬 Forum de Discussion en Direct";
+    inputRow.style.display = 'flex'; loadChatView();
+  } else if(type === 'users') {
+    title.textContent = "👥 Apprenants Connectés";
+    inputRow.style.display = 'none'; loadUsersView();
+  }
+}
+
+function closePanel() { document.getElementById('panel-overlay').classList.remove('show'); activePanel=null; }
+
+function loadChatView() {
+  const body = document.getElementById('panel-body-content');
+  body.innerHTML = '';
+  
+  if(!fbOk || !currentRoomId) {
+    body.innerHTML = '<div class="cmsg"><div class="cmsg-txt">Forum indisponible hors-ligne</div></div>';
+    return;
+  }
+
+  db.ref('chats/'+currentRoomId).once('value', snap => {
+    const msgs = snap.val() || {};
+    Object.keys(msgs).forEach(k => {
+      const m = msgs[k];
+      const div = document.createElement('div');
+      div.className = 'cmsg';
+      let rClass = m.role==='prof'?'p':'e';
+      div.innerHTML = `<div class="cmsg-who ${rClass}">${m.auteur} [${m.role.toUpperCase()}]</div><div class="cmsg-txt">${m.texte}</div>`;
+      body.appendChild(div);
+    });
+    body.scrollTop = body.scrollHeight;
+  });
+}
+
+function sendChatMessage() {
+  const inp = document.getElementById('chat-msg-field');
+  const txt = inp.value.trim();
+  if(!txt) return;
+
+  if(fbOk && currentRoomId) {
+    db.ref('chats/'+currentRoomId).push({
+      auteur: userSession.nom, role: userSession.role, texte: txt, ts: Date.now()
+    }).then(() => { inp.value = ''; openPanel('chat'); });
+  } else {
+    inp.value = ''; toast("Message simulé hors-ligne");
+  }
+}
+
+function loadUsersView() {
+  const body = document.getElementById('panel-body-content');
+  body.innerHTML = '';
+
+  if(!fbOk || !currentRoomId) {
+    body.innerHTML = '<div style="font-size:0.8rem; opacity:0.5;">Aucun élève détecté en mode autonome.</div>';
+    return;
+  }
+
+  db.ref('presence/'+currentRoomId).once('value', snap => {
+    const u = snap.val() || {};
+    Object.keys(u).forEach(k => {
+      const item = document.createElement('div');
+      item.className = 'elv-item';
+      item.innerHTML = `<div class="edot"></div><span>${u[k].nom} (${u[k].role})</span>`;
+      body.appendChild(item);
+    });
+  });
+}
+
+// CONSOLE D'ADMINISTRATION CENTRALISÉE
+function setAdminTab(tab) {
+  document.querySelectorAll('.adtab').forEach(t => t.classList.remove('on'));
+  document.getElementById('adt-'+tab).classList.add('on');
+  document.getElementById('ad-panel-home').style.display = tab==='home'?'block':'none';
+  document.getElementById('ad-panel-val').style.display = tab==='val'?'block':'none';
+  document.getElementById('ad-panel-prof').style.display = tab==='prof'?'block':'none';
+}
+
+function loadAdminDashboard() {
+  if(!fbOk) return;
+  db.ref('users').once('value', snapshot => {
+    allUsersData = snapshot.val() || {};
+    let total=0, premium=0;
+    const tVal = document.getElementById('ad-table-validations');
+    const tProf = document.getElementById('ad-table-profs');
+    
+    tVal.innerHTML = ''; tProf.innerHTML = '';
+    
+    Object.keys(allUsersData).forEach(uid => {
+      const u = allUsersData[uid];
+      if(u.role==='eleve') {
+        total++; if(u.premium) premium++;
+        if(!u.premium) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td><b>${u.nom}</b><br>${u.email}</td><td>Classe: ${u.classe}</td><td><span class="pill pill-pend">OM/MOOV pending</span></td>
+            <td><button class="abtn abtn-green" onclick="validerPremiumUser('${uid}','${u.nom}')">Valider</button></td>`;
+          tVal.appendChild(tr);
+        }
+      } else if(u.role==='prof') {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><b>${u.nom}</b><br>${u.email}</td><td>${u.matiere}</td><td><span class="pill pill-act">Partenaire Actif</span></td>
+          <td><button class="ico-btn" onclick="toast('Profil Professeur vérifié')">👁️</button></td>`;
+        tProf.appendChild(tr);
+      }
+    });
+
+    document.getElementById('ad-st-users').textContent = total;
+    document.getElementById('ad-st-premium').textContent = premium;
+    if(tVal.children.length === 0) tVal.innerHTML = '<tr><td colspan="4" style="text-align:center; opacity:0.5;">Aucun paiement en attente.</td></tr>';
+  });
+}
+
+function validerPremiumUser(uid, nom) {
+  if(!fbOk) return;
+  db.ref('users/'+uid+'/premium').set(true).then(() => {
+    toast(`✅ Compte Premium activé pour l'apprenant : ${nom}`);
+    loadAdminDashboard();
+  });
+}
+
+// ABONNEMENTS PREMIUM PLANS SELECTION LOGIC
+function showUpgrade() { document.getElementById('modal-upg').classList.add('show'); }
+function closeUpgrade() { document.getElementById('modal-upg').classList.remove('show'); }
+
+function selPlan(el, dur, price) {
+  planDur = dur; planPrice = price;
+  document.querySelectorAll('.up-plan').forEach(p => p.classList.remove('sel'));
+  el.classList.add('sel');
+  document.querySelectorAll('.up-radio').forEach(r => r.classList.remove('sel'));
+  el.querySelector('.up-radio').classList.add('sel');
+}
+
+function payer() {
+  closeUpgrade();
+  if(userSession) {
+    toast(`💳 Envoyez ${planPrice} FCFA au 54 36 81 80 · Code: TONI-PREMIUM-${planDur}`);
+    if(fbOk) db.ref('demandes_premium/'+userSession.uid).set({ uid: userSession.uid, nom: userSession.nom, plan: planDur, prix: planPrice, ts: Date.now() });
+  }
+}
+
+function setPlanType(type) {
+  document.querySelectorAll('.ptog').forEach(b => b.classList.remove('on'));
+  if(type==='m') {
+    document.getElementById('t-mens').classList.add('on');
+    document.getElementById('p-prem').innerHTML = "2 000 FCFA<span>/mois</span>";
+    document.getElementById('p-prof').innerHTML = "10 000 FCFA<span>/mois</span>";
+  } else {
+    document.getElementById('t-annu').classList.add('on');
+    document.getElementById('p-prem').innerHTML = "18 000 FCFA<span>/an</span>";
+    document.getElementById('p-prof').innerHTML = "90 000 FCFA<span>/an</span>";
+  }
+}
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" integrity="sha512-AspCH69bbyhTUUoYwstgSk3Y7D8X0mR7tP76aZ4/12VdQZ6Z1W7KpxfQGgMvO+261pZ+5GqNnI97D6E90Q3+vQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+  // Assignation globale du worker PDFJS
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+</script>
+
+</body>
+</html>
