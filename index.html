@@ -300,6 +300,7 @@ html,body{min-height:100%;font-family:'Outfit',sans-serif;background:var(--bg);c
 .abar:nth-child(3){height:11px;animation-delay:0.24s;}
 .abar:nth-child(4){height:6px;animation-delay:0.36s;}
 .abar:nth-child(5){height:3px;animation-delay:0.48s;}
+#audio-banner:not(.speaking) .abar{animation-play-state:paused;opacity:0.35;}
 #btn-audio-ok{display:none;padding:0.3rem 0.7rem;background:var(--red);color:#fff;
   border:none;border-radius:7px;font-weight:700;font-size:0.72rem;cursor:pointer;}
 #btn-audio-ok.show{display:flex;}
@@ -666,9 +667,10 @@ html,body{min-height:100%;font-family:'Outfit',sans-serif;background:var(--bg);c
 
   <div id="audio-banner">
     <div class="abars"><span class="abar"></span><span class="abar"></span><span class="abar"></span><span class="abar"></span><span class="abar"></span></div>
-    <span>Le professeur parle en direct...</span>
+    <span id="audio-status-txt">Connexion audio en cours…</span>
     <button id="btn-audio-ok" onclick="activerEcouteAudio()">Activer le son</button>
   </div>
+  <audio id="live-audio" autoplay playsinline></audio>
 
   <div id="classe-toolbar">
     <button class="tb tb-g" onclick="document.getElementById('input-file').click()">📂 Changer PDF</button>
@@ -853,7 +855,11 @@ let localAnnotations=[];
 
 // STREAMING AUDIO EMBEDDED ENGINE (Simulation WebRTC over Cloud Signaling)
 let isMicrophoneActive=false;
-let audioContext=null, mediaStream=null, audioProcessor=null;
+let micStream=null, micTrack=null;          // micro du professeur
+const profPeers={};                         // professeur : une connexion par apprenant
+let rtcRoomRef=null;
+let stuPc=null, stuRef=null, stuOffs=[], stuClosing=false, stuRetry=0, stuTimer=null, stuConnected=false;
+let lastAudioState=false, wakeLock=null, roomListeners=[];
 
 // LISTE DE DONNÉES STATIQUES DE BASE (FALLBACK D'APPRENTISSAGE)
 const MockProgrammes={
@@ -1105,6 +1111,9 @@ function startClasseVirtual() {
   initCanvases();
   toast("🎬 Votre studio de direct est ouvert. Les apprenants peuvent se connecter.");
   listenToRoomSync(currentRoomId);
+  if(fbOk) startProfAudioHub(currentRoomId);
+  syncUserConnectionStatus();
+  keepAwake(true);
 }
 
 function rejoindreSalleLive(roomId) {
@@ -1116,6 +1125,10 @@ function rejoindreSalleLive(roomId) {
   document.getElementById('empty-msg-txt').textContent = "Connexion au flux vidéo et graphique du tableau...";
   initCanvases();
   listenToRoomSync(roomId);
+  syncUserConnectionStatus();
+  keepAwake(true);
+  if(fbOk) startStudentAudio(roomId);
+  else toast("⚠ Hors-ligne : l'audio en direct est indisponible.");
 }
 
 function initCanvases() {
@@ -1247,21 +1260,39 @@ function redrawLocalAnnotations() {
 }
 
 // ÉCOUTEUR CLOUD SYNCHRONISÉ POUR TOUS LES CLIENTS CONNECTÉS
+function onRoom(ref, cb) { ref.on('value', cb); roomListeners.push([ref, cb]); }
+function detachRoomListeners() {
+  roomListeners.forEach(([ref, cb]) => { try { ref.off('value', cb); } catch(_) {} });
+  roomListeners = [];
+}
+
 function listenToRoomSync(roomId) {
   if(!fbOk) return;
-  
-  // Écoute des changements de pages du Tableau
-  db.ref('rooms/'+roomId).on('value', snap => {
+  detachRoomListeners();
+
+  // Écoute des changements de pages du Tableau + état du micro
+  onRoom(db.ref('rooms/'+roomId), snap => {
     const data = snap.val();
-    if(!data) return;
-    if(userRole === 'eleve' && data.activePage !== pageNum) {
-      pageNum = data.activePage;
-      if(pdfDoc) renderPage(pageNum);
+    if(!data) {
+      if(userRole === 'eleve' && currentRoomId === roomId) {   // le professeur a fermé la salle
+        stopStudentAudio(); detachRoomListeners(); keepAwake(false);
+        toast("🛑 Le cours est terminé.");
+        showScreen('s-eleve');
+      }
+      return;
+    }
+    if(userRole === 'eleve') {
+      lastAudioState = !!data.audioState;
+      setAudioStatus();
+      if(data.activePage !== pageNum) {
+        pageNum = data.activePage;
+        if(pdfDoc) renderPage(pageNum);
+      }
     }
   });
 
   // Écoute des coups de crayon en direct
-  db.ref('annotations/'+roomId).on('value', snap => {
+  onRoom(db.ref('annotations/'+roomId), snap => {
     localAnnotations = snap.val() || {};
     if(canvasDraw) redrawLocalAnnotations();
     document.getElementById('sync-badge').classList.add('show');
@@ -1269,7 +1300,7 @@ function listenToRoomSync(roomId) {
   });
 
   // Écoute des messages du Chat de la classe
-  db.ref('chats/'+roomId).on('value', snap => {
+  onRoom(db.ref('chats/'+roomId), snap => {
     const chatData = snap.val() || {};
     const count = Object.keys(chatData).length;
     const badge = document.getElementById('notif-chat-count');
@@ -1277,8 +1308,8 @@ function listenToRoomSync(roomId) {
     if(activePanel === 'chat') loadChatView();
   });
 
-  // Comptage des présences physiques en direct
-  db.ref('presence/'+roomId).on('value', snap => {
+  // Comptage des présences en direct
+  onRoom(db.ref('presence/'+roomId), snap => {
     const presences = snap.val() || {};
     document.getElementById('cl-connected-count').textContent = Object.keys(presences).length;
   });
@@ -1292,33 +1323,314 @@ function syncUserConnectionStatus() {
   db.ref('presence/'+currentRoomId+'/'+userSession.uid).onDisconnect().remove();
 }
 
-// MICROPHONE TRANSMISSION SIMULATOR (WebRTC over Firebase Signaling)
-function toggleMicrophone() {
-  isMicrophoneActive = !isMicrophoneActive;
-  const b = document.getElementById('btn-micro');
-  const bars = document.getElementById('m-bars');
-  const lbl = document.getElementById('m-lbl');
+// ============================================================================
+// AUDIO EN DIRECT — vrai WebRTC (signalisation via Firebase Realtime Database)
+//  • Professeur : capte le micro et envoie un flux Opus à chaque apprenant
+//  • Apprenant  : se connecte automatiquement à l'entrée dans la salle et joue
+//                 la voix instantanément, comme un appel téléphonique
+// ============================================================================
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  // Relais TURN : indispensable sur beaucoup de réseaux mobiles (NAT opérateur).
+  // Remplacez par vos propres identifiants TURN (ex. compte gratuit metered.ca) pour plus de fiabilité.
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443',
+           'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'],
+    username: 'openrelayproject', credential: 'openrelayproject' }
+];
 
-  if(isMicrophoneActive) {
-    b.classList.add('on'); bars.classList.add('show'); lbl.textContent = "Micro Actif";
-    toast("🎙️ Diffusion de votre voix en direct activée vers vos apprenants.");
+async function keepAwake(on) {            // empêche la mise en veille de l'écran pendant le direct
+  try {
+    if(on) {
+      if('wakeLock' in navigator && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } else if(wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch(_) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && currentRoomId && currentScreen === 's-classe') {
+    keepAwake(true);
+    if(stuPc) tryPlayLive();
+  }
+});
+
+// ---------------------------------------------------------------- PROFESSEUR
+function setMicUI(on) {
+  isMicrophoneActive = on;
+  document.getElementById('btn-micro').classList.toggle('on', on);
+  document.getElementById('m-bars').classList.toggle('show', on);
+  document.getElementById('m-lbl').textContent = on ? "Micro Actif" : "Activer Micro";
+}
+
+async function tuneSender(sender) {       // débit voix réduit = plus stable en 3G/4G
+  try {
+    const p = sender.getParameters();
+    if(!p.encodings || !p.encodings.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = 32000;
+    await sender.setParameters(p);
+  } catch(_) {}
+}
+
+async function attachMic(entry) {
+  if(entry && entry.sender && micTrack) {
+    try { await entry.sender.replaceTrack(micTrack); } catch(_) {}
+  }
+}
+
+function startProfAudioHub(roomId) {
+  stopProfAudioHub();
+  rtcRoomRef = db.ref('rtc/'+roomId);
+  rtcRoomRef.remove();                                   // on repart d'un état propre
+  rtcRoomRef.on('child_added', onStudentSession);
+  rtcRoomRef.on('child_removed', snap => closeProfPeer(snap.key));
+}
+
+async function onStudentSession(snap) {
+  const key = snap.key, val = snap.val();
+  if(!val || !val.offer || profPeers[key] || !rtcRoomRef) return;
+
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  const entry = { pc, sender: null, offs: [] };
+  profPeers[key] = entry;
+  const sess = rtcRoomRef.child(key);
+
+  pc.onicecandidate = e => { if(e.candidate) sess.child('ice_p').push(e.candidate.toJSON()); };
+  pc.onconnectionstatechange = () => {
+    if(pc.connectionState === 'failed' || pc.connectionState === 'closed') closeProfPeer(key);
+  };
+
+  try {
+    await pc.setRemoteDescription({ type: 'offer', sdp: val.offer });
+    const tr = pc.getTransceivers().find(t => t.receiver && t.receiver.track && t.receiver.track.kind === 'audio');
+    tr.direction = 'sendonly';                           // le professeur envoie, l'élève reçoit
+    entry.sender = tr.sender;
+    await attachMic(entry);                              // si le micro est déjà ouvert : voix immédiate
+    await pc.setLocalDescription(await pc.createAnswer());
+    await sess.child('answer').set(pc.localDescription.sdp);
+    tuneSender(entry.sender);
+
+    const l = sess.child('ice_s');
+    const cb = s => { pc.addIceCandidate(s.val()).catch(() => {}); };
+    l.on('child_added', cb);
+    entry.offs.push(() => l.off('child_added', cb));
+  } catch(err) {
+    console.error("Audio live (prof) :", err);
+    closeProfPeer(key);
+  }
+}
+
+function closeProfPeer(key) {
+  const e = profPeers[key];
+  if(!e) return;
+  delete profPeers[key];
+  e.offs.forEach(f => { try { f(); } catch(_) {} });
+  try { e.pc.close(); } catch(_) {}
+}
+
+function stopProfAudioHub() {
+  if(rtcRoomRef) { try { rtcRoomRef.off(); rtcRoomRef.remove(); } catch(_) {} rtcRoomRef = null; }
+  Object.keys(profPeers).forEach(closeProfPeer);
+  if(micStream) { micStream.getTracks().forEach(t => t.stop()); }
+  micStream = null; micTrack = null;
+  setMicUI(false);
+}
+
+async function toggleMicrophone() {
+  if(!isMicrophoneActive) {
+    try {
+      if(!micStream) {
+        if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+          throw Object.assign(new Error('insecure'), { name: 'InsecureContext' });
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+        });
+        micTrack = micStream.getAudioTracks()[0];
+        micTrack.onended = () => {                       // micro débranché / permission retirée
+          micStream = null; micTrack = null;
+          if(isMicrophoneActive) { setMicUI(false); if(fbOk && currentRoomId) db.ref('rooms/'+currentRoomId+'/audioState').set(false); }
+          toast("🎙️ Le micro a été interrompu. Réactivez-le.");
+        };
+      }
+      micTrack.enabled = true;
+      await Promise.all(Object.values(profPeers).map(attachMic));
+    } catch(err) {
+      const msgs = {
+        NotAllowedError: "❌ Accès au micro refusé. Autorisez le micro dans les réglages du navigateur.",
+        NotFoundError: "❌ Aucun micro détecté sur cet appareil.",
+        InsecureContext: "❌ Le micro exige une page en HTTPS (ou localhost)."
+      };
+      toast(msgs[err.name] || "❌ Impossible d'activer le micro.");
+      return;
+    }
+    setMicUI(true);
+    toast("🎙️ Votre voix est diffusée en direct à tous les apprenants connectés.");
   } else {
-    b.classList.remove('on'); bars.classList.remove('show'); lbl.textContent = "Activer Micro";
+    if(micTrack) micTrack.enabled = false;               // coupure instantanée, réactivation instantanée
+    setMicUI(false);
   }
   if(fbOk) db.ref('rooms/'+currentRoomId+'/audioState').set(isMicrophoneActive);
 }
 
-function activerEcouteAudio() {
-  document.getElementById('btn-audio-ok').style.display = 'none';
-  toast("🔊 Flux audio initialisé. Restez connecté.");
+// ------------------------------------------------------------------- APPRENANT
+function setAudioStatus(force) {
+  const txt = document.getElementById('audio-status-txt');
+  const banner = document.getElementById('audio-banner');
+  if(!txt) return;
+  let state = force || (!stuConnected ? 'connecting' : (lastAudioState ? 'live' : 'idle'));
+  const labels = {
+    connecting: "Connexion audio en cours…",
+    live: "Le professeur parle en direct…",
+    idle: "Audio connecté · le professeur n'a pas activé son micro",
+    unstable: "Connexion audio instable… nouvelle tentative"
+  };
+  txt.textContent = labels[state] || labels.connecting;
+  banner.classList.toggle('speaking', state === 'live');
+}
+
+function tryPlayLive() {
+  const a = document.getElementById('live-audio');
+  if(!a || !a.srcObject) return;
+  a.muted = false; a.volume = 1;
+  const p = a.play();
+  if(p && p.then) p.then(() => document.getElementById('btn-audio-ok').classList.remove('show'))
+                   .catch(() => document.getElementById('btn-audio-ok').classList.add('show'));
+}
+
+function activerEcouteAudio() {            // geste utilisateur = déblocage de la lecture sonore
+  tryPlayLive();
+  const a = document.getElementById('live-audio');
+  if(a && a.srcObject) toast("🔊 Son activé.");
+}
+
+function startStudentAudio(roomId) {
+  stopStudentAudio();
+  stuClosing = false; stuRetry = 0; stuConnected = false; lastAudioState = false;
+  setAudioStatus('connecting');
+  connectStudentAudio(roomId);
+}
+
+function cleanupStudentPeer() {
+  clearTimeout(stuTimer);
+  stuOffs.forEach(f => { try { f(); } catch(_) {} }); stuOffs = [];
+  if(stuRef) { try { stuRef.remove(); } catch(_) {} stuRef = null; }
+  if(stuPc) {
+    stuPc.onconnectionstatechange = null; stuPc.ontrack = null; stuPc.onicecandidate = null;
+    try { stuPc.close(); } catch(_) {}
+    stuPc = null;
+  }
+  stuConnected = false;
+}
+
+function scheduleStudentReconnect(roomId) {
+  if(stuClosing) return;
+  clearTimeout(stuTimer);
+  stuConnected = false;
+  setAudioStatus(stuRetry >= 4 ? 'unstable' : 'connecting');
+  const wait = Math.min(1000 * Math.pow(2, stuRetry++), 8000);
+  stuTimer = setTimeout(() => {
+    if(!stuClosing && currentRoomId === roomId) connectStudentAudio(roomId);
+  }, wait);
+}
+
+async function connectStudentAudio(roomId) {
+  cleanupStudentPeer();
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  stuPc = pc;
+  pc.addTransceiver('audio', { direction: 'recvonly' });
+
+  pc.ontrack = e => {
+    const a = document.getElementById('live-audio');
+    a.srcObject = (e.streams && e.streams[0]) || new MediaStream([e.track]);
+    e.track.onunmute = tryPlayLive;
+    tryPlayLive();
+  };
+
+  const ref = db.ref('rtc/'+roomId).push();               // clé unique par tentative de connexion
+  stuRef = ref;
+  let ready = false; const pending = [];
+  const pushIce = c => ref.child('ice_s').push(c);
+  pc.onicecandidate = e => {
+    if(!e.candidate) return;
+    const c = e.candidate.toJSON();
+    ready ? pushIce(c) : pending.push(c);
+  };
+
+  pc.onconnectionstatechange = () => {
+    if(stuPc !== pc) return;
+    const s = pc.connectionState;
+    if(s === 'connected') {
+      clearTimeout(stuTimer); stuRetry = 0; stuConnected = true; setAudioStatus(); tryPlayLive();
+    } else if(s === 'failed') {
+      scheduleStudentReconnect(roomId);
+    } else if(s === 'disconnected') {
+      stuConnected = false; setAudioStatus('connecting');
+      clearTimeout(stuTimer);
+      stuTimer = setTimeout(() => { if(stuPc === pc && pc.connectionState !== 'connected') scheduleStudentReconnect(roomId); }, 4000);
+    }
+  };
+
+  try {
+    await pc.setLocalDescription(await pc.createOffer());
+    ref.onDisconnect().remove();                           // nettoyage auto si l'élève ferme l'application
+    const setP = ref.set({ uid: userSession.uid, nom: userSession.nom, offer: pc.localDescription.sdp, ts: Date.now() });
+    ready = true; pending.splice(0).forEach(pushIce);
+    await setP;
+    if(stuPc !== pc) return;
+
+    // Réponse du professeur
+    const aRef = ref.child('answer');
+    const onAnswer = async s => {
+      const sdp = s.val();
+      if(!sdp || stuPc !== pc || pc.remoteDescription) return;
+      try {
+        await pc.setRemoteDescription({ type: 'answer', sdp });
+        const l = ref.child('ice_p');
+        const cb = x => { pc.addIceCandidate(x.val()).catch(() => {}); };
+        l.on('child_added', cb);
+        stuOffs.push(() => l.off('child_added', cb));
+      } catch(err) { console.error("Audio live (élève) answer :", err); scheduleStudentReconnect(roomId); }
+    };
+    aRef.on('value', onAnswer);
+    stuOffs.push(() => aRef.off('value', onAnswer));
+
+    // Si le professeur relance son studio (session effacée) : on se reconnecte seul
+    const onSess = s => { if(!s.exists() && stuRef === ref && !stuClosing) scheduleStudentReconnect(roomId); };
+    ref.on('value', onSess);
+    stuOffs.push(() => ref.off('value', onSess));
+
+    // Garde-fou : si pas connecté au bout de 15 s, on relance
+    clearTimeout(stuTimer);
+    stuTimer = setTimeout(() => { if(stuPc === pc && pc.connectionState !== 'connected') scheduleStudentReconnect(roomId); }, 15000);
+  } catch(err) {
+    console.error("Audio live (élève) :", err);
+    if(err && /permission/i.test(String(err.message))) toast("⚠ Signalisation refusée : autorisez le chemin 'rtc' dans les règles Firebase.");
+    scheduleStudentReconnect(roomId);
+  }
+}
+
+function stopStudentAudio() {
+  stuClosing = true;
+  cleanupStudentPeer();
+  const a = document.getElementById('live-audio');
+  if(a) { a.pause(); a.srcObject = null; }
+  document.getElementById('btn-audio-ok').classList.remove('show');
 }
 
 function quitterClasse() {
-  if(fbOk && userSession) db.ref('presence/'+currentRoomId+'/'+userSession.uid).remove();
-  if(userSession.role === 'prof' && fbOk) db.ref('rooms/'+currentRoomId).remove();
-  
-  if(userSession.role === 'prof') showScreen('s-prof');
-  else showScreen('s-eleve');
+  const isProf = userSession && userSession.role === 'prof';
+  const roomId = currentRoomId;
+
+  if(isProf) stopProfAudioHub(); else stopStudentAudio();
+  detachRoomListeners();
+  keepAwake(false);
+
+  if(fbOk && userSession && roomId) db.ref('presence/'+roomId+'/'+userSession.uid).remove();
+  if(isProf && fbOk && roomId) db.ref('rooms/'+roomId).remove();
+
+  currentRoomId = null;
+  showScreen(isProf ? 's-prof' : 's-eleve');
 }
 
 // CONSOLE FLUIDE DES PANELS COULISSANTS (CHAT / PARTICIPANTS)
